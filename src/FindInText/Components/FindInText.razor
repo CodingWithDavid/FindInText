@@ -1,0 +1,122 @@
+@using Microsoft.AspNetCore.Components
+@using Microsoft.AspNetCore.Components.Web
+
+<div class="find-in-text">
+    <label>
+        Find in @Label
+        <input type="search"
+               @bind="_query"
+               @bind:event="oninput"
+               @bind:after="Search" />
+    </label>
+
+    <div class="navigation">
+        <button type="button" disabled="@(_matches.Count == 0)"
+                @onclick="Previous">Previous</button>
+        <button type="button" disabled="@(_matches.Count == 0)"
+                @onclick="Next">Next</button>
+        <span role="status">@Summary</span>
+    </div>
+
+    <div class="content" aria-label="@Label">
+        @foreach (var part in Parts())
+        {
+            if (part.Match == _active && part.Match >= 0)
+            {
+                <mark class="active" tabindex="-1"
+                      @ref="_activeElement">@part.Text</mark>
+            }
+            else if (part.Match >= 0)
+            {
+                <mark>@part.Text</mark>
+            }
+            else
+            {
+                @part.Text
+            }
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter] public string Label { get; set; } = "document";
+    [Parameter] public string Text { get; set; } = "";
+    [Parameter] public EventCallback<int> MatchCountChanged { get; set; }
+
+    private string _query = "";
+    private string? _previousText;
+    private readonly List<int> _matches = new();
+    private int _active = -1;
+    private bool _focusPending;
+    private ElementReference _activeElement;
+
+    private string Summary => string.IsNullOrWhiteSpace(_query)
+        ? "Enter a search phrase."
+        : _matches.Count == 0 ? "No matches."
+        : $"Match {_active + 1} of {_matches.Count}.";
+
+    protected override void OnParametersSet()
+    {
+        if (_previousText == Text) return;
+        _previousText = Text;
+        Rebuild();
+    }
+
+    private void Rebuild()
+    {
+        _matches.Clear();
+        _focusPending = false;
+
+        if (!string.IsNullOrWhiteSpace(_query))
+        {
+            var offset = 0;
+            while (offset <= Text.Length - _query.Length)
+            {
+                var found = Text.IndexOf(
+                    _query, offset, StringComparison.OrdinalIgnoreCase);
+                if (found < 0) break;
+
+                _matches.Add(found);
+                offset = found + _query.Length;
+            }
+        }
+
+        _active = _matches.Count == 0 ? -1 : 0;
+    }
+
+    private async Task Search()
+    {
+        Rebuild();
+        await MatchCountChanged.InvokeAsync(_matches.Count);
+    }
+
+    private void Previous() => Move(-1);
+    private void Next() => Move(1);
+
+    private void Move(int direction)
+    {
+        if (_matches.Count == 0) return;
+        _active = (_active + direction + _matches.Count) % _matches.Count;
+        _focusPending = true;
+    }
+
+    private IEnumerable<(string Text, int Match)> Parts()
+    {
+        var offset = 0;
+        for (var i = 0; i < _matches.Count; i++)
+        {
+            var start = _matches[i];
+            yield return (Text[offset..start], -1);
+            yield return (Text.Substring(start, _query.Length), i);
+            offset = start + _query.Length;
+        }
+        yield return (Text[offset..], -1);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_focusPending) return;
+        _focusPending = false;
+        await _activeElement.FocusAsync();
+    }
+}

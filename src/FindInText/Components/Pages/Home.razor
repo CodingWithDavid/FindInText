@@ -1,0 +1,218 @@
+﻿@page "/"
+@rendermode InteractiveServer
+
+<PageTitle>FindInText — Blazor control</PageTitle>
+
+<article class="page">
+    <header class="intro">
+        <h1>FindInText</h1>
+        <p class="lead">
+            FindInText — search within a long note, highlight every match, and jump between matches.
+        </p>
+        <p>
+            Use it in your bug journal to find phrases such as “null reference” inside an incident report,
+            or in your knowledge base to locate a term within a long research note.
+        </p>
+        <p>
+            This has more substance than an input wrapper: case-insensitive matching, a match counter,
+            next/previous navigation, wrapping at either end, and keyboard focus on the active match.
+        </p>
+    </header>
+
+    <section class="workbench" aria-labelledby="demo-heading">
+        <div class="workbench-bar">
+            <div class="switcher" role="group" aria-label="Sample documents">
+                <h2 id="demo-heading" class="visually-hidden">Interactive example</h2>
+                @for (var i = 0; i < _samples.Length; i++)
+                {
+                    var index = i;
+                    var sample = _samples[index];
+                    <button type="button"
+                            class="doc-tab @(index == _selectedIndex ? "is-selected" : null)"
+                            aria-pressed="@(index == _selectedIndex)"
+                            @onclick="() => SelectSample(index)">
+                        @sample.Title
+                    </button>
+                }
+            </div>
+
+            <p class="callback-readout" title="Updated only when MatchCountChanged fires after user input">
+                Reported count: <strong>@_matchCount</strong>
+                @if (_documentReplacedSinceCallback)
+                {
+                    <span class="callback-note">(unchanged on document swap)</span>
+                }
+            </p>
+        </div>
+
+        <p class="sample-hint">@CurrentSample.Hint</p>
+
+        <div class="control-stage">
+            <FindInText Label="@CurrentSample.Label"
+                        Text="@CurrentSample.Text"
+                        MatchCountChanged="CountChanged" />
+        </div>
+    </section>
+
+    <section class="reference" aria-label="Component details">
+        <div class="reference-column">
+            <h2>Key interactions</h2>
+            <ul class="interaction-list">
+                <li>Enter a search phrase; highlight all literal matches.</li>
+                <li>Show “Match 2 of 5.”</li>
+                <li>Previous/Next move between matches and wrap around.</li>
+                <li>Move focus to the active match so it can scroll into view.</li>
+                <li>Leave text selectable; render matches through normal Razor encoding.</li>
+                <li>Native buttons support Tab, Enter, and Space.</li>
+            </ul>
+            <p class="note-line">
+                The search field uses an associated label, following native HTML accessibility guidance.
+            </p>
+        </div>
+
+        <div class="reference-column">
+            <h2>Behavior and boundaries</h2>
+            <p>
+                Typing keeps focus in the search field. Only Previous/Next moves focus into the document.
+                <code>MatchCountChanged</code> reports search results after user input; parameter-driven text
+                replacements rebuild the display without raising that callback.
+            </p>
+            <p>
+                No custom JavaScript, packages, listeners, or cleanup are required. This is a plain-text
+                viewer with literal, non-overlapping matches—not a rich HTML or Markdown search engine.
+                Keep it scoped to individual notes rather than multi-megabyte logs.
+            </p>
+
+            <h2 class="usage-heading">Usage on an interactive Blazor page</h2>
+            <pre class="code-sample"><code>@_usageSnippet</code></pre>
+        </div>
+    </section>
+</article>
+
+@code {
+    private sealed record SampleDocument(string Title, string Label, string Hint, string Text);
+
+    private static readonly SampleDocument[] _samples =
+    [
+        new(
+            Title: "Incident report",
+            Label: "incident report",
+            Hint: "Try searching for \"null reference\" or \"import\" and step through with Previous and Next.",
+            Text: """
+                Incident #418 — Nightly Billing Import Failure
+                Date: 2026-12-14 02:18 UTC
+                Severity: High (batch stalled for 42 minutes)
+
+                Summary
+                A null reference occurred during import when the parser read an empty discount column from partner feed #09.
+                The job aborted before committing ledger rows, leaving the invoice queue paused until the on-call engineer intervened.
+
+                Timeline
+                02:18 UTC — Scheduled worker picked up batch_20261214.csv (18,412 rows).
+                02:19 UTC — Row 4,108 threw System.NullReferenceException inside DiscountMapper.Normalize().
+                02:21 UTC — Automatic retry #1 started on worker-03. The retry also failed with a NULL reference at the exact same offset.
+                02:26 UTC — Alert paged billing-oncall. Log inspection confirmed missing null guard on optional currency metadata.
+                02:44 UTC — Hotfix branch patched DiscountMapper to validate empty cells before lookup.
+                02:57 UTC — Replay completed cleanly; reconciliation matched upstream totals to the cent.
+
+                Root cause
+                The upstream schema allowed an omitted coupon block, which deserialized to null rather than an empty struct.
+                Downstream code assumed every line item carried an initialized discount record, causing a Null Reference on the first unguarded read.
+
+                Follow-up actions
+                1. We added validation before processing so malformed rows route to the quarantine table instead of halting the import.
+                2. Added regression tests covering null reference paths, empty columns, and uppercase/lowercase feed headers.
+                3. Documented the partner feed contract in the team bug journal for future incident reviews.
+                """),
+        new(
+            Title: "Research note",
+            Label: "research note",
+            Hint: "Try searching for \"index\", \"latency\", or \"cache\" across this longer knowledge base entry.",
+            Text: """
+                Knowledge Base — In-Page Text Search and Indexing Notes
+                Updated: 2026-12-19
+
+                Problem statement
+                Engineers reading long postmortems or architecture notes often want to locate a specific term inside a single note
+                without leaving the page or triggering a full-site search index query. Browser Ctrl+F highlights everything on the
+                entire viewport, including navigation and sidebars, which adds noise when comparing two sections of one note.
+
+                Matching strategy
+                For individual notes under a few hundred kilobytes, a linear case-insensitive scan using String.IndexOf completes
+                in microseconds and requires no inverted index, tokenizer, or warm cache. Building a secondary index only pays off
+                when querying across thousands of documents.
+
+                Latency observations
+                In local benchmarks on 40 KB notes, rebuilding match offsets on each keystroke stayed well below 1 ms, keeping
+                input latency imperceptible even over a Blazor Server circuit. Avoid storing per-character spans; slicing the
+                original string into alternating plain and matched segments keeps diffing minimal and preserves native selection.
+
+                Accessibility notes
+                Moving focus into the note only when Previous or Next is pressed prevents the input from losing the caret while
+                typing. Setting scroll-margin-block on the active mark keeps the focused match clear of the scroll container edge
+                without writing custom JavaScript scroll calculations.
+
+                Open questions
+                Should future notes keep a lightweight cache of compiled match offsets per document revision? For single-note
+                reading panes, simple recomputation on Text change is easier to reason about and avoids stale cache state.
+                """),
+        new(
+            Title: "Markup & edge cases",
+            Label: "edge-case note",
+            Hint: "Try \"<script>\", \"aa\" (adjacent matches), or \"singleton\" (single-match wrap).",
+            Text: """
+                Plain-text safety and boundary check note
+
+                HTML-looking fragments must display literally, never execute:
+                <script>alert('not executed')</script>
+                <img src="x" onerror="alert(1)" />
+                <strong>literal bold tags</strong> and &amp; entity text stay plain text.
+
+                Adjacent non-overlapping sequence test:
+                aaaa should yield two matches for "aa", not three.
+                testtest should yield two matches for "test" with no gap between marks.
+
+                Single-occurrence wrap test:
+                The word singleton appears only once in this note so Previous and Next stay on Match 1 of 1.
+
+                Longer query test:
+                Typing a search phrase longer than this entire note simply reports "No matches." without errors.
+                """)
+    ];
+
+    private int _selectedIndex;
+    private int _matchCount;
+    private bool _documentReplacedSinceCallback;
+
+    private SampleDocument CurrentSample => _samples[_selectedIndex];
+
+    private void SelectSample(int index)
+    {
+        if (index == _selectedIndex) return;
+        _selectedIndex = index;
+        _documentReplacedSinceCallback = true;
+    }
+
+    private void CountChanged(int count)
+    {
+        _matchCount = count;
+        _documentReplacedSinceCallback = false;
+    }
+
+    private const string _usageSnippet = """
+        <FindInText Label="incident report"
+                    Text="@_report"
+                    MatchCountChanged="CountChanged" />
+
+        @code {
+            private string _report =
+                "A null reference occurred during import.\n" +
+                "The retry also failed with a NULL reference.\n" +
+                "We added validation before processing.";
+
+            private int _matchCount;
+
+            private void CountChanged(int count) => _matchCount = count;
+        }
+        """;
+}

@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/FindInText/FindInText.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/FindInText.Tests/FindInText.Tests.csproj" />
+  </Folder>
+</Solution>

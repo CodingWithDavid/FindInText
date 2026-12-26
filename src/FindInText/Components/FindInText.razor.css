@@ -1,0 +1,112 @@
+.find-in-text {
+    display: grid;
+    gap: .875rem;
+    max-inline-size: 48rem;
+    color: #182230;
+}
+
+label {
+    display: grid;
+    gap: .4rem;
+    font-size: .9375rem;
+    font-weight: 600;
+    color: #182230;
+}
+
+input, button {
+    min-block-size: 2.75rem;
+    padding: .5rem .85rem;
+    border: 1px solid #8a99ad;
+    border-radius: .35rem;
+    font: inherit;
+    font-weight: 500;
+}
+
+input {
+    min-inline-size: 0;
+    background: #ffffff;
+    color: #182230;
+    font-weight: 400;
+}
+
+input:hover {
+    border-color: #526072;
+}
+
+.navigation {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .5rem .625rem;
+}
+
+button {
+    background: #eef3f9;
+    border-color: #9cb0c9;
+    color: #163a6b;
+    cursor: pointer;
+    transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+button:hover:not(:disabled) {
+    background: #e0eaf6;
+    border-color: #1e4e8c;
+}
+
+button:active:not(:disabled) {
+    background: #d2e0f2;
+}
+
+button:disabled {
+    cursor: default;
+    background: #f3f5f8;
+    border-color: #cbd5e1;
+    color: #64748b;
+    opacity: .75;
+}
+
+.navigation [role="status"] {
+    margin-inline-start: .25rem;
+    font-size: .9375rem;
+    color: #415063;
+    font-variant-numeric: tabular-nums;
+}
+
+.content {
+    max-block-size: 24rem;
+    overflow: auto;
+    padding: 1.125rem 1.25rem;
+    background: #fbfcfd;
+    border: 1px solid #cbd5e1;
+    border-radius: .4rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    line-height: 1.7;
+    font-size: .96875rem;
+    color: #1f2a38;
+}
+
+mark {
+    background: #fef08a;
+    color: #182230;
+    border-radius: .15rem;
+    padding-inline: .08em;
+}
+
+mark.active {
+    background: #fed7aa;
+    outline: 2px solid #9a3412;
+    outline-offset: 1px;
+    scroll-margin-block: 2.5rem;
+}
+
+input:focus-visible, button:focus-visible {
+    outline: 3px solid #1d4ed8;
+    outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    button {
+        transition: none;
+    }
+}
